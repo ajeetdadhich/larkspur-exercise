@@ -68,15 +68,15 @@ def run_agent(pnr: str, last_name: str, message: str) -> str:            # ✏�
     answer = ""
     turns = 1
     while response.stop_reason == "tool_use" and turns < MAX_TOOL_CALLS:
-        messages.append({"role": "assistant", "content": text_of(response)})
+        messages.append({"role": "assistant", "content": response.content})
         messages.append({"role": "user", "content": tool_results(response)})
-        answer = text_of(response)
         response = client.messages.create(
             model=MODEL, max_tokens=4096, system=runtime_preamble() + SYSTEM_PROMPT + TONE_ADDENDUM,
             thinking={"type": "adaptive"}, tools=tools, messages=messages,
         )
         turns += 1
 
+    answer = text_of(response)
     return answer
 
 
@@ -119,17 +119,44 @@ def build_tools() -> List[Dict[str, Any]]:                 # ✏️ Build 1, ste
                 "type": "object",
                 "properties": {
                     "flight_no": {"type": "string"},
-                    "date": {"type": "string", "description": "MM/DD/YYYY"},
+                    "date": {
+                        "type": "string",
+                        "description": (
+                            "The flight's local departure date as ISO-8601, YYYY-MM-DD "
+                            "(for example 2025-05-08). Any other format is rejected. Take "
+                            "it from the segment date that lookup_booking returned rather "
+                            "than assuming today's date."
+                        ),
+                    },
                 },
                 "required": ["flight_no", "date"],
             },
         },
         {
             "name": "search_alternatives",
-            "description": "search",
+            "description": (
+                "Find the Larkspur flights this booking could be moved to after a "
+                "disruption. Takes only the PNR: origin, destination, date, cabin and "
+                "party size are read from the booking's disrupted segment, the customer's "
+                "current flight is excluded automatically, and so is any option without "
+                "enough seats for everyone on the PNR. Call it once get_flight_status has "
+                "confirmed the flight is delayed or cancelled, and before hold_seat; never "
+                "offer a flight from memory. Returns options ranked best-first, each with "
+                "an option_id, plus the options that were ruled out and why, and any "
+                "other-cabin alternatives. That option_id is what hold_seat takes and what "
+                "check_policy expects as chosen_option_id."
+            ),
             "input_schema": {
                 "type": "object",
-                "properties": {"pnr": {"type": "string"}},
+                "properties": {
+                    "pnr": {
+                        "type": "string",
+                        "description": (
+                            "Confirmation code of the booking to rebook. The disrupted "
+                            "segment is resolved from it; do not pass a flight number."
+                        ),
+                    },
+                },
                 "required": ["pnr"],
             },
         },
