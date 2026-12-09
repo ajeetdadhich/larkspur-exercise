@@ -17,23 +17,8 @@ from support import (MODEL, SYSTEM_PROMPT, call_local, execute_tool, mcp_client,
 MAX_TOOL_CALLS = 8  # Larkspur's own build capped the loop here; then a human takes over.
 
 TONE_ADDENDUM = ""                       # ✏️ Build 4, step 4.1, intelligence goal
-EXTRA_TOOLS: List[Dict[str, Any]] = [
-    {
-        "name": "next_available_day",
-        "description": "Find the earliest calendar date on which a seat is open on a route. Use when the customer asks WHEN they can fly or what the first available day is. Unlike search_alternatives, which lists specific flights for this booking, this searches forward by date for an origin and destination.",
-        "input_schema": {
-            "type": "object",
-            "properties": {
-                "origin": {"type": "string", "description": "Origin airport code, e.g. DEN"},
-                "dest": {"type": "string", "description": "Destination airport code, e.g. AUS"},
-                "date": {"type": "string", "description": "Date to start searching from, YYYY-MM-DD, e.g. 2025-05-08"},
-                "cabin": {"type": "string", "description": "Cabin: Y (economy) or J (business). Defaults to Y."},
-            },
-            "required": ["origin", "dest", "date"],
-        },
-    },
-]
-LOCAL_TOOLS: Dict[str, Any] = {"next_available_day": next_available_day}
+EXTRA_TOOLS: List[Dict[str, Any]] = []   # ✏️ Build 2, step 2.1: schemas for the tools you add
+LOCAL_TOOLS: Dict[str, Any] = {}         # ✏️ Build 2, step 2.1: the functions behind them
 
 
 def text_of(response) -> str:
@@ -98,7 +83,7 @@ def run_agent(pnr: str, last_name: str, message: str) -> str:            # ✏�
 def tool_list() -> List[Dict[str, Any]]:                   # ✏️ Build 2, step 2.2
     """Given. Exactly what Claude is offered on every turn; run.py --show-tools
     prints this list."""
-    return build_tools() + EXTRA_TOOLS
+    return build_tools() + EXTRA_TOOLS + mcp_client.tools()
 
 
 # ──────────────────────────────────────────────────────────────────────────────
