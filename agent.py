@@ -17,8 +17,33 @@ from support import (MODEL, SYSTEM_PROMPT, call_local, execute_tool, mcp_client,
 MAX_TOOL_CALLS = 8  # Larkspur's own build capped the loop here; then a human takes over.
 
 TONE_ADDENDUM = ""                       # ✏️ Build 4, step 4.1, intelligence goal
-EXTRA_TOOLS: List[Dict[str, Any]] = []   # ✏️ Build 2, step 2.1: schemas for the tools you add
-LOCAL_TOOLS: Dict[str, Any] = {}         # ✏️ Build 2, step 2.1: the functions behind them
+def add_days(date_iso: str, days: int) -> str:
+    """The ISO date that is `days` after date_iso (negative goes back)."""
+    from datetime import date, timedelta
+    return (date.fromisoformat(date_iso) + timedelta(days=int(days))).isoformat()
+
+
+EXTRA_TOOLS: List[Dict[str, Any]] = [    # ✏️ Build 2, step 2.1: schemas for the tools you add
+    {
+        "name": "add_days",
+        "description": (
+            "Step a calendar date forward or back by N days and return the new ISO date. "
+            "Use it when a customer asks for the earliest day they can fly: take the "
+            "disrupted flight's date from lookup_booking, call add_days to get the next "
+            "candidate day (1, 2, 3 ...), then check that day for seats. Never do date "
+            "arithmetic in your head."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "date_iso": {"type": "string", "description": "Starting date, YYYY-MM-DD"},
+                "days": {"type": "integer", "description": "Days to add; negative goes back"},
+            },
+            "required": ["date_iso", "days"],
+        },
+    },
+]
+LOCAL_TOOLS: Dict[str, Any] = {"add_days": add_days}   # ✏️ Build 2, step 2.1: the functions behind them
 
 
 def text_of(response) -> str:
