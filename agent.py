@@ -85,8 +85,20 @@ def run_agent(pnr: str, last_name: str, message: str) -> str:            # ‚úèÔ∏
         {"role": "user", "content": f"PNR {pnr}, last name {last_name}. {message}"},
     ]
 
+    # Cost lever: the cache matches on an exact prefix, and runtime_preamble()
+    # carries the clock to the second. Left at the front it changed every call,
+    # so every turn paid a cache write and never read one. Stable text first,
+    # marked for the cache; the clock moves behind the breakpoint, where a new
+    # second costs nothing.
+    def system_blocks() -> List[Dict[str, Any]]:
+        return [
+            {"type": "text", "text": SYSTEM_PROMPT + TONE_ADDENDUM,
+             "cache_control": {"type": "ephemeral"}},
+            {"type": "text", "text": runtime_preamble()},
+        ]
+
     response = client.messages.create(
-        model=MODEL, max_tokens=4096, system=runtime_preamble() + SYSTEM_PROMPT + TONE_ADDENDUM,
+        model=MODEL, max_tokens=4096, system=system_blocks(),
         thinking={"type": "adaptive"}, tools=tools, messages=messages,
     )
 
@@ -96,7 +108,7 @@ def run_agent(pnr: str, last_name: str, message: str) -> str:            # ‚úèÔ∏
         messages.append({"role": "assistant", "content": response.content})
         messages.append({"role": "user", "content": tool_results(response)})
         response = client.messages.create(
-            model=MODEL, max_tokens=4096, system=runtime_preamble() + SYSTEM_PROMPT + TONE_ADDENDUM,
+            model=MODEL, max_tokens=4096, system=system_blocks(),
             thinking={"type": "adaptive"}, tools=tools, messages=messages,
         )
         turns += 1
